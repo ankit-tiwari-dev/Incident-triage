@@ -45,3 +45,10 @@ export interface ApiErrorResponse {
   message: string;
   details?: unknown;
 }
+
+export interface ToastNotification {
+  id: string;
+  message: string;
+  code?: string;
+  type: 'error' | 'success' | 'warning';
+}

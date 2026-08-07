@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { Incident, IncidentSummary, CreateIncidentInput, Status, Severity } from '../types/incident';
+import type { Incident, IncidentSummary, CreateIncidentInput, Status, Severity, ToastNotification } from '../types/incident';
 import { api, ApiError } from '../services/api';
 
 export function useIncidents() {
@@ -12,15 +12,25 @@ export function useIncidents() {
     combinedP0P1: 0,
   });
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<{ message: string; code?: string } | null>(null);
+  const [toast, setToast] = useState<ToastNotification | null>(null);
 
   // Filters
-  const [search, setSearch] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<Status | ''>('');
-  const [severityFilter, setSeverityFilter] = useState<Severity | ''>('');
+  const [search, setSearchState] = useState<string>('');
+  const [statusFilter, setStatusFilterState] = useState<Status | ''>('');
+  const [severityFilter, setSeverityFilterState] = useState<Severity | ''>('');
 
   // UI modal state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+
+  // Auto-dismiss toast after 5 seconds (4-6s specification)
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => {
+      setToast(null);
+    }, 5000);
+
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   const fetchIncidentsAndSummary = useCallback(async () => {
     setLoading(true);
@@ -37,9 +47,9 @@ export function useIncidents() {
       setSummary(summaryData);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
-        setError({ message: err.message, code: err.code });
+        setToast({ id: Date.now().toString(), message: err.message, code: err.code, type: 'error' });
       } else {
-        setError({ message: 'Failed to connect to backend service.' });
+        setToast({ id: Date.now().toString(), message: 'Failed to connect to backend service.', type: 'error' });
       }
     } finally {
       setLoading(false);
@@ -54,43 +64,81 @@ export function useIncidents() {
     return () => clearTimeout(timer);
   }, [fetchIncidentsAndSummary]);
 
+  // Action 1: User changes search -> clear previous toast
+  const setSearch = (value: string) => {
+    setToast(null);
+    setSearchState(value);
+  };
+
+  // Action 2: User changes status filter -> clear previous toast
+  const setStatusFilter = (value: Status | '') => {
+    setToast(null);
+    setStatusFilterState(value);
+  };
+
+  // Action 3: User changes severity filter -> clear previous toast
+  const setSeverityFilter = (value: Severity | '') => {
+    setToast(null);
+    setSeverityFilterState(value);
+  };
+
+  // Action 4: User opens create modal -> clear previous toast
+  const openCreateModal = () => {
+    setToast(null);
+    setIsCreateModalOpen(true);
+  };
+
+  // Action 5: Create Incident
   const handleCreate = async (input: CreateIncidentInput): Promise<boolean> => {
+    setToast(null); // Clear previous toast on new action start
     try {
       await api.createIncident(input);
       setIsCreateModalOpen(false);
       await fetchIncidentsAndSummary();
+      setToast({
+        id: Date.now().toString(),
+        message: `Incident '${input.title}' created successfully!`,
+        type: 'success',
+      });
       return true;
     } catch (err: unknown) {
       if (err instanceof ApiError) {
-        setError({ message: err.message, code: err.code });
+        setToast({ id: Date.now().toString(), message: err.message, code: err.code, type: 'error' });
       } else {
-        setError({ message: 'Failed to create incident.' });
+        setToast({ id: Date.now().toString(), message: 'Failed to create incident.', type: 'error' });
       }
       return false;
     }
   };
 
+  // Action 6: Update Incident Status
   const handleStatusUpdate = async (id: string, newStatus: Status, currentVersion: number) => {
+    setToast(null); // Clear previous toast on new action start
     try {
       await api.updateIncidentStatus(id, newStatus, currentVersion);
       await fetchIncidentsAndSummary();
+      setToast({
+        id: Date.now().toString(),
+        message: `Incident status updated to '${newStatus}'.`,
+        type: 'success',
+      });
     } catch (err: unknown) {
       if (err instanceof ApiError) {
-        setError({ message: err.message, code: err.code });
+        setToast({ id: Date.now().toString(), message: err.message, code: err.code, type: 'error' });
       } else {
-        setError({ message: 'Failed to update incident status.' });
+        setToast({ id: Date.now().toString(), message: 'Failed to update incident status.', type: 'error' });
       }
     }
   };
 
-  const clearError = () => setError(null);
+  const clearToast = () => setToast(null);
 
   return {
     incidents,
     summary,
     loading,
-    error,
-    clearError,
+    toast,
+    clearToast,
     search,
     setSearch,
     statusFilter,
@@ -99,6 +147,7 @@ export function useIncidents() {
     setSeverityFilter,
     isCreateModalOpen,
     setIsCreateModalOpen,
+    openCreateModal,
     handleCreate,
     handleStatusUpdate,
     refetch: fetchIncidentsAndSummary,

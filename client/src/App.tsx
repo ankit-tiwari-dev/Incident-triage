@@ -12,8 +12,8 @@ export const App: React.FC = () => {
     incidents,
     summary,
     loading,
-    error,
-    clearError,
+    toast,
+    clearToast,
     search,
     setSearch,
     statusFilter,
@@ -22,6 +22,7 @@ export const App: React.FC = () => {
     setSeverityFilter,
     isCreateModalOpen,
     setIsCreateModalOpen,
+    openCreateModal,
     handleCreate,
     handleStatusUpdate,
   } = useIncidents();
@@ -29,12 +30,12 @@ export const App: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-indigo-500 selection:text-white">
       {/* Header Navigation */}
-      <Navbar onOpenCreateModal={() => setIsCreateModalOpen(true)} />
+      <Navbar onOpenCreateModal={openCreateModal} />
 
       {/* Main Content Dashboard */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* Error Notification Banner */}
-        <NotificationBanner error={error} onClose={clearError} />
+        {/* Toast Notification Banner */}
+        <NotificationBanner toast={toast} onClose={clearToast} />
 
         {/* Incident Metrics Summary */}
         <section>
