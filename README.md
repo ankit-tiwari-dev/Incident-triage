@@ -3,6 +3,8 @@
 A full-stack Incident Triage dashboard application built with **React**, **TypeScript**, **Node.js**, **Express**, and **MongoDB / Mongoose**.
 
 > 📖 **Postman API Documentation**: For detailed API endpoints, HTTP methods, request/response JSON schemas, and Postman testing guide, see [API.md](./API.md).
+>
+> 🏗️ **System architecture**: For diagrams, request flows, data model, business rules, and test boundaries, see [SYSTEM_ARCHITECTURE.md](./SYSTEM_ARCHITECTURE.md).
 
 ---
 
@@ -76,6 +78,12 @@ In a second terminal, run the automated browser tests:
 cd client
 npm run test:e2e
 ```
+
+## Continuous Integration
+
+GitHub Actions runs on every pull request and push to `main`. The pipeline installs dependencies with `npm ci`, builds and lints both applications, runs backend Vitest tests, and runs Playwright browser tests against the Vite client.
+
+Deployment/CD is intentionally not configured because deployment is outside this assignment's scope.
 
 ---
 
