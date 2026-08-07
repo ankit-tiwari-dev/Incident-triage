@@ -5,7 +5,7 @@ import { AppError } from '../errors/appError.js';
 import type { IIncidentDocument } from '../models/Incident.js';
 
 export class IncidentService {
-  constructor(private repo: IncidentRepository = defaultRepo) {}
+  constructor(private repo: IncidentRepository = defaultRepo) { }
 
   private validateStatusTransition(currentStatus: Status, targetStatus: Status): void {
     const validTransitions: Record<Status, Status[]> = {
