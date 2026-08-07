@@ -19,16 +19,35 @@ export class ApiError extends Error {
   }
 }
 
+async function safeFetch(url: string, options?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, options);
+  } catch (_err) {
+    throw new ApiError(
+      'SERVER_OFFLINE',
+      'Unable to connect to backend server. Please ensure the server is running on port 5000.',
+      0
+    );
+  }
+}
+
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let errorData: ApiErrorResponse;
     try {
       errorData = await response.json();
     } catch {
-      errorData = {
-        code: 'UNKNOWN_ERROR',
-        message: response.statusText || 'An unexpected network error occurred.',
-      };
+      if (response.status === 502 || response.status === 503 || response.status === 504) {
+        errorData = {
+          code: 'SERVER_OFFLINE',
+          message: 'Backend server is currently offline or starting up. Please ensure server is running on port 5000.',
+        };
+      } else {
+        errorData = {
+          code: 'SERVER_ERROR',
+          message: `Server returned error (${response.status} ${response.statusText || ''}). Please try again.`,
+        };
+      }
     }
     throw new ApiError(errorData.code, errorData.message, response.status);
   }
@@ -43,17 +62,17 @@ export const api = {
     if (query.severity) params.append('severity', query.severity);
 
     const url = `/api/incidents${params.toString() ? `?${params.toString()}` : ''}`;
-    const res = await fetch(url);
+    const res = await safeFetch(url);
     return handleResponse<Incident[]>(res);
   },
 
   async getSummary(): Promise<IncidentSummary> {
-    const res = await fetch('/api/incidents/summary');
+    const res = await safeFetch('/api/incidents/summary');
     return handleResponse<IncidentSummary>(res);
   },
 
   async createIncident(input: CreateIncidentInput): Promise<Incident> {
-    const res = await fetch('/api/incidents', {
+    const res = await safeFetch('/api/incidents', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
@@ -62,7 +81,7 @@ export const api = {
   },
 
   async updateIncidentStatus(id: string, status: Status, version: number): Promise<Incident> {
-    const res = await fetch(`/api/incidents/${id}/status`, {
+    const res = await safeFetch(`/api/incidents/${id}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status, version }),

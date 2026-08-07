@@ -9,8 +9,33 @@ interface NotificationBannerProps {
 export const NotificationBanner: React.FC<NotificationBannerProps> = ({ toast, onClose }) => {
   if (!toast) return null;
 
-  const isConflict = toast.code === 'DUPLICATE_INCIDENT' || toast.code === 'OUTDATED_VERSION';
   const isSuccess = toast.type === 'success';
+  const isConflict = toast.code === 'DUPLICATE_INCIDENT' || toast.code === 'OUTDATED_VERSION';
+  const isOffline = toast.code === 'SERVER_OFFLINE';
+
+  const getTitleAndBadge = () => {
+    if (isSuccess) {
+      return { title: 'Success', badge: 'COMPLETED' };
+    }
+    switch (toast.code) {
+      case 'DUPLICATE_INCIDENT':
+        return { title: 'Duplicate Incident', badge: '409 CONFLICT' };
+      case 'OUTDATED_VERSION':
+        return { title: 'Concurrent Update Conflict', badge: '409 CONFLICT' };
+      case 'INVALID_STATUS_TRANSITION':
+        return { title: 'Invalid Status Transition', badge: '400 BAD REQUEST' };
+      case 'VALIDATION_ERROR':
+        return { title: 'Validation Error', badge: '400 BAD REQUEST' };
+      case 'SERVER_OFFLINE':
+        return { title: 'Backend Server Offline', badge: 'SERVER DISCONNECTED' };
+      case 'INCIDENT_NOT_FOUND':
+        return { title: 'Incident Not Found', badge: '404 NOT FOUND' };
+      default:
+        return { title: 'Request Failed', badge: toast.code || 'ERROR' };
+    }
+  };
+
+  const { title, badge } = getTitleAndBadge();
 
   let containerStyles = 'bg-rose-950/90 border-rose-800 text-rose-200';
   let iconBg = 'bg-rose-900/60';
@@ -33,9 +58,21 @@ export const NotificationBanner: React.FC<NotificationBannerProps> = ({ toast, o
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
       </svg>
     );
-  } else if (isConflict) {
+  } else if (isConflict || isOffline) {
     containerStyles = 'bg-amber-950/90 border-amber-800 text-amber-200';
     iconBg = 'bg-amber-900/60';
+    if (isOffline) {
+      icon = (
+        <svg className="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+            d="M18.364 5.636a9 9 0 010 12.728m-12.728 0a9 9 0 010-12.728m10.607 2.121a6 6 0 010 8.485m-8.485 0a6 6 0 010-8.485m5.657 2.121a2 2 0 010 2.828"
+          />
+        </svg>
+      );
+    }
   }
 
   return (
@@ -48,16 +85,10 @@ export const NotificationBanner: React.FC<NotificationBannerProps> = ({ toast, o
         </div>
         <div>
           <div className="font-bold text-sm flex items-center gap-2">
-            <span>
-              {isSuccess
-                ? 'Success'
-                : isConflict
-                ? 'Action Blocked (Conflict)'
-                : 'Request Failed'}
-            </span>
-            {toast.code && (
-              <span className="text-[10px] px-2 py-0.5 rounded bg-black/40 font-mono tracking-wider border border-white/10">
-                {toast.code}
+            <span>{title}</span>
+            {badge && (
+              <span className="text-[10px] px-2 py-0.5 rounded bg-black/40 font-mono tracking-wider border border-white/10 font-bold">
+                {badge}
               </span>
             )}
           </div>
