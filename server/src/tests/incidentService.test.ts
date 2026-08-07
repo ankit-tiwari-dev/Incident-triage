@@ -94,13 +94,13 @@ describe('IncidentService Business Rules', () => {
   describe('Status Transition Validation Rule', () => {
     it('should reject invalid status transitions (e.g. open -> resolved)', async () => {
       vi.spyOn(mockRepo, 'findById').mockResolvedValue({
-        _id: 'inc-100',
+        _id: '507f1f77bcf86cd799439011',
         status: 'open',
         version: 1,
       } as unknown as IIncidentDocument);
 
       try {
-        await incidentService.updateIncidentStatus('inc-100', {
+        await incidentService.updateIncidentStatus('507f1f77bcf86cd799439011', {
           status: 'resolved',
           version: 1,
         });
@@ -113,7 +113,7 @@ describe('IncidentService Business Rules', () => {
 
     it('should allow valid status transitions (open -> investigating -> resolved -> investigating)', async () => {
       vi.spyOn(mockRepo, 'findById').mockResolvedValue({
-        _id: 'inc-100',
+        _id: '507f1f77bcf86cd799439011',
         status: 'open',
         version: 1,
       } as unknown as IIncidentDocument);
@@ -124,7 +124,7 @@ describe('IncidentService Business Rules', () => {
         version: 2,
       } as unknown as IIncidentDocument);
 
-      const result = await incidentService.updateIncidentStatus('inc-100', {
+      const result = await incidentService.updateIncidentStatus('507f1f77bcf86cd799439011', {
         status: 'investigating',
         version: 1,
       });
@@ -135,17 +135,32 @@ describe('IncidentService Business Rules', () => {
   });
 
   describe('Concurrent Update Protection Rule', () => {
+    it('should reject malformed incident IDs with a 400 validation error', async () => {
+      try {
+        await incidentService.updateIncidentStatus('not-a-valid-object-id', {
+          status: 'investigating',
+          version: 1,
+        });
+      } catch (err: unknown) {
+        expect(err).toBeInstanceOf(AppError);
+        expect((err as AppError).statusCode).toBe(400);
+        expect((err as AppError).code).toBe('VALIDATION_ERROR');
+      }
+
+      expect(mockRepo.findById).not.toHaveBeenCalled();
+    });
+
     it('should reject status update when supplied version is outdated', async () => {
       // Incident in DB is at version 3
       vi.spyOn(mockRepo, 'findById').mockResolvedValue({
-        _id: 'inc-200',
+        _id: '507f1f77bcf86cd799439012',
         status: 'open',
         version: 3,
       } as unknown as IIncidentDocument);
 
       // Client sends outdated version 2
       try {
-        await incidentService.updateIncidentStatus('inc-200', {
+        await incidentService.updateIncidentStatus('507f1f77bcf86cd799439012', {
           status: 'investigating',
           version: 2,
         });
@@ -159,7 +174,7 @@ describe('IncidentService Business Rules', () => {
     it('should return 409 OUTDATED_VERSION before status transition check if version is outdated', async () => {
       // DB state: status is now 'investigating', version is 2
       vi.spyOn(mockRepo, 'findById').mockResolvedValue({
-        _id: 'inc-201',
+        _id: '507f1f77bcf86cd799439013',
         title: 'Cache Issue',
         service: 'redis',
         status: 'investigating',
@@ -168,7 +183,7 @@ describe('IncidentService Business Rules', () => {
 
       // Client A sends target status 'investigating' with outdated version 1
       try {
-        await incidentService.updateIncidentStatus('inc-201', {
+        await incidentService.updateIncidentStatus('507f1f77bcf86cd799439013', {
           status: 'investigating',
           version: 1,
         });
@@ -182,7 +197,7 @@ describe('IncidentService Business Rules', () => {
     it('should reject re-opening a resolved incident if another unresolved incident with same title and service exists', async () => {
       // Incident A is resolved, version 1
       vi.spyOn(mockRepo, 'findById').mockResolvedValue({
-        _id: 'inc-resolved-A',
+        _id: '507f1f77bcf86cd799439014',
         title: 'Database Spike',
         service: 'db-cluster',
         status: 'resolved',
@@ -191,7 +206,7 @@ describe('IncidentService Business Rules', () => {
 
       // Active Incident B exists (unresolved) for same title & service
       vi.spyOn(mockRepo, 'findUnresolvedByNormalized').mockResolvedValue({
-        _id: 'inc-unresolved-B',
+        _id: '507f1f77bcf86cd799439015',
         title: 'Database Spike',
         service: 'db-cluster',
         status: 'open',
@@ -199,7 +214,7 @@ describe('IncidentService Business Rules', () => {
       } as unknown as IIncidentDocument);
 
       try {
-        await incidentService.updateIncidentStatus('inc-resolved-A', {
+        await incidentService.updateIncidentStatus('507f1f77bcf86cd799439014', {
           status: 'investigating',
           version: 1,
         });

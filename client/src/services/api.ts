@@ -22,7 +22,7 @@ export class ApiError extends Error {
 async function safeFetch(url: string, options?: RequestInit): Promise<Response> {
   try {
     return await fetch(url, options);
-  } catch (_err) {
+  } catch {
     throw new ApiError(
       'SERVER_OFFLINE',
       'Unable to connect to backend server. Please ensure the server is running on port 5000.',

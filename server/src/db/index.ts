@@ -9,10 +9,10 @@ const connectDB = async () => {
             process.exit(1);
         }
 
-        console.log(`Connecting to URI beginning with: ${uri.substring(0, 20)}...`);
+        console.log('Connecting to MongoDB...');
 
-        const connectionInstance = await mongoose.connect(uri);
-        console.log(`MongoDB connected !! DB HOST: ${connectionInstance.connection.host}`);
+        await mongoose.connect(uri);
+        console.log('MongoDB connected.');
     } catch (error) {
         console.log("MONGODB connection FAILED ", error);
         process.exit(1);

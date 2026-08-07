@@ -10,9 +10,10 @@ dotenv.config({
 });
 
 const app = express();
+const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:3000';
 
 app.use(cors({
-  origin: process.env.CORS_ORIGIN || '*',
+  origin: corsOrigin,
   credentials: true
 }));
 

@@ -25,7 +25,7 @@ A full-stack Incident Triage dashboard application built with **React**, **TypeS
 ## Getting Started
 
 ### Prerequisites
-- Node.js (v18+ recommended)
+- Node.js (v20+ required for the Playwright browser tests)
 - npm
 
 ### 1. Backend Setup (`/server`)
@@ -39,7 +39,7 @@ Create a `.env` file inside `/server`:
 ```env
 PORT=5000
 MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/incident-triage
-CORS_ORIGIN=*
+CORS_ORIGIN=http://localhost:3000
 ```
 
 Start the backend development server:
@@ -60,6 +60,22 @@ npm install
 npm run dev
 ```
 Access the application at `http://localhost:3000` (or `http://localhost:5173`).
+
+### 3. Frontend browser tests (Playwright)
+
+Start the Vite development server first:
+
+```bash
+cd client
+npm run dev
+```
+
+In a second terminal, run the automated browser tests:
+
+```bash
+cd client
+npm run test:e2e
+```
 
 ---
 

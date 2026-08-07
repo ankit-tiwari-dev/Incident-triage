@@ -1,6 +1,6 @@
 import { IncidentRepository, incidentRepository as defaultRepo } from '../repositories/incidentRepository.js';
 import type { CreateIncidentInput, IncidentQuery, IncidentSummary, Status, UpdateStatusInput } from '../types/incident.js';
-import { createIncidentSchema, queryIncidentSchema, updateStatusSchema } from '../validation/incidentValidation.js';
+import { createIncidentSchema, incidentIdSchema, queryIncidentSchema, updateStatusSchema } from '../validation/incidentValidation.js';
 import { AppError } from '../errors/appError.js';
 import type { IIncidentDocument } from '../models/Incident.js';
 
@@ -77,6 +77,12 @@ export class IncidentService {
   }
 
   async updateIncidentStatus(id: string, rawInput: UpdateStatusInput): Promise<IIncidentDocument> {
+    const idValidationResult = incidentIdSchema.safeParse(id);
+    if (!idValidationResult.success) {
+      const issue = idValidationResult.error.issues[0];
+      throw new AppError(400, 'VALIDATION_ERROR', issue?.message || 'Invalid incident ID');
+    }
+
     const validationResult = updateStatusSchema.safeParse(rawInput);
     if (!validationResult.success) {
       const issue = validationResult.error.issues[0];
