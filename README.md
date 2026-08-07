@@ -2,6 +2,8 @@
 
 A full-stack Incident Triage dashboard application built with **React**, **TypeScript**, **Node.js**, **Express**, and **MongoDB / Mongoose**.
 
+> 📖 **Postman API Documentation**: For detailed API endpoints, HTTP methods, request/response JSON schemas, and Postman testing guide, see [API.md](./API.md).
+
 ---
 
 ## Features & Highlights
@@ -88,21 +90,29 @@ The application follows a strict separation of concerns across both backend and 
 
 ## Important Technical Decisions
 
-1. **Title & Service Normalization**:
-   String values are trimmed and converted to lowercase (`str.trim().toLowerCase()`) before evaluating duplicate unresolved incidents. A compound index on `{ normalizedTitle: 1, normalizedService: 1, status: 1 }` enables fast O(1) duplicate lookups.
+1. **Title & Service Normalization & Partial Unique Index**:
+   String values are trimmed and converted to lowercase (`str.trim().toLowerCase()`) before evaluating duplicate unresolved incidents. A compound partial unique index on `{ normalizedTitle: 1, normalizedService: 1 }` with `partialFilterExpression: { status: { $in: ['open', 'investigating'] } }` enforces database-level uniqueness for active unresolved incidents.
 
 2. **Optimistic Concurrency Control**:
-   Each incident retains an integer `version` field. When a status update request is submitted (`PATCH /api/incidents/:id/status`), the client sends the current `version`. The update is executed using Mongoose `findOneAndUpdate({ _id: id, version: expectedVersion }, { $set: { status }, $inc: { version: 1 } })`. If another request has modified the record in the meantime, the query matches 0 documents and returns `409 Conflict`.
+   Each incident retains an integer `version` field. When a status update request is submitted (`PATCH /api/incidents/:id/status`), the client sends the expected `version`. Outdated version checks run before status transition rules to ensure concurrent/outdated updates consistently return `409 Conflict (OUTDATED_VERSION)`.
 
-3. **In-Memory & Vitest Testing**:
-   Backend unit tests mock the repository layer to test business service rules deterministically without requiring a live database connection during test execution.
+3. **Re-Open Conflict Policy**:
+   If an incident is resolved, a new incident with the same title and service can be created. However, if a user attempts to re-open the resolved incident (`resolved` → `investigating`) while another active unresolved incident with the same title and service exists, the transition is rejected with `409 Conflict (DUPLICATE_INCIDENT)`.
+
+4. **In-Memory & Vitest Testing**:
+   Backend unit tests cover business service rules, optimistic concurrency precedence, duplicate detection, regex search safety, and re-open edge conflicts.
 
 ---
 
 ## Known Limitations
 
 - **No Authentication / Authorization**: Authentication and role-based access control (RBAC) were explicitly excluded per assignment requirements.
-- **Single Region Mongo Index**: In high-throughput distributed setups, database-level unique partial indexes could be added as a secondary guarantee.
+
+---
+
+## Incomplete Functionality
+
+**None** — all required core functionality (duplicate prevention, state transitions, optimistic concurrency control, search/filtering, metric summaries, responsive UI, and automated unit tests) is fully implemented, verified, and passing.
 
 ---
 

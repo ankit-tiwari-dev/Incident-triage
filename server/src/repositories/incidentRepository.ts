@@ -3,6 +3,10 @@ import type { IIncidentDocument } from '../models/Incident.js';
 import { normalizeString } from '../models/Incident.js';
 import type { CreateIncidentInput, IncidentQuery, IncidentSummary, Status } from '../types/incident.js';
 
+export function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export class IncidentRepository {
   async findUnresolvedByNormalized(
     rawTitle: string,
@@ -43,7 +47,8 @@ export class IncidentRepository {
     const filter: Record<string, unknown> = {};
 
     if (query.search && query.search.trim()) {
-      filter.title = { $regex: query.search.trim(), $options: 'i' };
+      const sanitizedSearch = escapeRegex(query.search.trim().slice(0, 100));
+      filter.title = { $regex: sanitizedSearch, $options: 'i' };
     }
 
     if (query.status) {

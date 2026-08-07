@@ -8,9 +8,14 @@ import type {
 } from '../types/incident';
 
 export class ApiError extends Error {
-  constructor(public code: string, message: string, public status: number) {
+  code: string;
+  status: number;
+
+  constructor(code: string, message: string, status: number) {
     super(message);
     this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
   }
 }
 

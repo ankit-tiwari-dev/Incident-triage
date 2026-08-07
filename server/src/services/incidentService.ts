@@ -43,7 +43,23 @@ export class IncidentService {
       );
     }
 
-    return this.repo.create(input);
+    try {
+      return await this.repo.create(input);
+    } catch (err: unknown) {
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        (('code' in err && (err as { code: number }).code === 11000) ||
+          ('message' in err && typeof (err as { message: string }).message === 'string' && (err as { message: string }).message.includes('E11000')))
+      ) {
+        throw new AppError(
+          409,
+          'DUPLICATE_INCIDENT',
+          'An unresolved incident already exists for this service with the same title.'
+        );
+      }
+      throw err;
+    }
   }
 
   async getIncidents(rawQuery: IncidentQuery): Promise<IIncidentDocument[]> {
@@ -74,10 +90,7 @@ export class IncidentService {
       throw new AppError(404, 'INCIDENT_NOT_FOUND', 'Incident not found');
     }
 
-    // Validate transition state rule
-    this.validateStatusTransition(incident.status, targetStatus);
-
-    // Validate optimistic concurrency version
+    // 1. Validate optimistic concurrency version FIRST so outdated requests return 409 OUTDATED_VERSION
     if (incident.version !== expectedVersion) {
       throw new AppError(
         409,
@@ -86,16 +99,47 @@ export class IncidentService {
       );
     }
 
-    const updated = await this.repo.updateStatusWithVersion(id, targetStatus, expectedVersion);
-    if (!updated) {
-      throw new AppError(
-        409,
-        'OUTDATED_VERSION',
-        'This incident was modified concurrently by another request.'
-      );
+    // 2. Validate transition state rule
+    this.validateStatusTransition(incident.status, targetStatus);
+
+    // 3. Re-open check: if transitioning from resolved -> investigating, check for duplicate unresolved incident
+    if (incident.status === 'resolved' && targetStatus === 'investigating') {
+      const existingUnresolved = await this.repo.findUnresolvedByNormalized(incident.title, incident.service);
+      if (existingUnresolved && String(existingUnresolved._id) !== String(id)) {
+        throw new AppError(
+          409,
+          'DUPLICATE_INCIDENT',
+          'Cannot re-open incident because an active unresolved incident with the same title and service already exists.'
+        );
+      }
     }
 
-    return updated;
+    try {
+      const updated = await this.repo.updateStatusWithVersion(id, targetStatus, expectedVersion);
+      if (!updated) {
+        throw new AppError(
+          409,
+          'OUTDATED_VERSION',
+          'This incident was modified concurrently by another request.'
+        );
+      }
+
+      return updated;
+    } catch (err: unknown) {
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        (('code' in err && (err as { code: number }).code === 11000) ||
+          ('message' in err && typeof (err as { message: string }).message === 'string' && (err as { message: string }).message.includes('E11000')))
+      ) {
+        throw new AppError(
+          409,
+          'DUPLICATE_INCIDENT',
+          'Cannot re-open incident because an active unresolved incident with the same title and service already exists.'
+        );
+      }
+      throw err;
+    }
   }
 }
 

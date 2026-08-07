@@ -43,7 +43,7 @@ const incidentSchema = new Schema<IIncidentDocument>(
   {
     timestamps: true,
     toJSON: {
-      transform(_doc: any, ret: Record<string, any>) {
+      transform(_doc: unknown, ret: Record<string, unknown>) {
         ret['id'] = ret['_id'] ? ret['_id'].toString() : ret['id'];
         delete ret['_id'];
         delete ret['__v'];
@@ -53,7 +53,13 @@ const incidentSchema = new Schema<IIncidentDocument>(
   }
 );
 
-// Compound index for fast duplicate checks on unresolved incidents
-incidentSchema.index({ normalizedTitle: 1, normalizedService: 1, status: 1 });
+// Compound partial unique index to enforce database-level uniqueness for unresolved incidents
+incidentSchema.index(
+  { normalizedTitle: 1, normalizedService: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: { $in: ['open', 'investigating'] } },
+  }
+);
 
 export const IncidentModel = mongoose.model<IIncidentDocument>('Incident', incidentSchema);

@@ -17,8 +17,8 @@ export class IncidentController {
     try {
       const query: IncidentQuery = {
         search: typeof req.query.search === 'string' ? req.query.search : undefined,
-        status: req.query.status as any,
-        severity: req.query.severity as any,
+        status: typeof req.query.status === 'string' ? (req.query.status as IncidentQuery['status']) : undefined,
+        severity: typeof req.query.severity === 'string' ? (req.query.severity as IncidentQuery['severity']) : undefined,
       };
       const incidents = await incidentService.getIncidents(query);
       res.status(200).json(incidents);

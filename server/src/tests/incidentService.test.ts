@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { IncidentService } from '../services/incidentService.js';
-import { IncidentRepository } from '../repositories/incidentRepository.js';
+import { IncidentRepository, escapeRegex } from '../repositories/incidentRepository.js';
 import { AppError } from '../errors/appError.js';
 import type { IIncidentDocument } from '../models/Incident.js';
 
@@ -43,10 +43,10 @@ describe('IncidentService Business Rules', () => {
 
       try {
         await incidentService.createIncident(input);
-      } catch (err: any) {
+      } catch (err: unknown) {
         expect(err).toBeInstanceOf(AppError);
-        expect(err.statusCode).toBe(409);
-        expect(err.code).toBe('DUPLICATE_INCIDENT');
+        expect((err as AppError).statusCode).toBe(409);
+        expect((err as AppError).code).toBe('DUPLICATE_INCIDENT');
       }
     });
 
@@ -70,6 +70,25 @@ describe('IncidentService Business Rules', () => {
       expect(result._id).toBe('inc-456');
       expect(mockRepo.create).toHaveBeenCalledOnce();
     });
+
+    it('should catch database-level E11000 duplicate key errors during creation', async () => {
+      vi.spyOn(mockRepo, 'findUnresolvedByNormalized').mockResolvedValue(null);
+      const mongoError = new Error('E11000 duplicate key error collection index');
+      (mongoError as unknown as { code: number }).code = 11000;
+      vi.spyOn(mockRepo, 'create').mockRejectedValue(mongoError);
+
+      try {
+        await incidentService.createIncident({
+          title: 'Concurrent DB Write',
+          service: 'auth-service',
+          severity: 'P0',
+        });
+      } catch (err: unknown) {
+        expect(err).toBeInstanceOf(AppError);
+        expect((err as AppError).statusCode).toBe(409);
+        expect((err as AppError).code).toBe('DUPLICATE_INCIDENT');
+      }
+    });
   });
 
   describe('Status Transition Validation Rule', () => {
@@ -85,10 +104,10 @@ describe('IncidentService Business Rules', () => {
           status: 'resolved',
           version: 1,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         expect(err).toBeInstanceOf(AppError);
-        expect(err.statusCode).toBe(400);
-        expect(err.code).toBe('INVALID_STATUS_TRANSITION');
+        expect((err as AppError).statusCode).toBe(400);
+        expect((err as AppError).code).toBe('INVALID_STATUS_TRANSITION');
       }
     });
 
@@ -130,10 +149,83 @@ describe('IncidentService Business Rules', () => {
           status: 'investigating',
           version: 2,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         expect(err).toBeInstanceOf(AppError);
-        expect(err.statusCode).toBe(409);
-        expect(err.code).toBe('OUTDATED_VERSION');
+        expect((err as AppError).statusCode).toBe(409);
+        expect((err as AppError).code).toBe('OUTDATED_VERSION');
+      }
+    });
+
+    it('should return 409 OUTDATED_VERSION before status transition check if version is outdated', async () => {
+      // DB state: status is now 'investigating', version is 2
+      vi.spyOn(mockRepo, 'findById').mockResolvedValue({
+        _id: 'inc-201',
+        title: 'Cache Issue',
+        service: 'redis',
+        status: 'investigating',
+        version: 2,
+      } as unknown as IIncidentDocument);
+
+      // Client A sends target status 'investigating' with outdated version 1
+      try {
+        await incidentService.updateIncidentStatus('inc-201', {
+          status: 'investigating',
+          version: 1,
+        });
+      } catch (err: unknown) {
+        expect(err).toBeInstanceOf(AppError);
+        expect((err as AppError).statusCode).toBe(409);
+        expect((err as AppError).code).toBe('OUTDATED_VERSION');
+      }
+    });
+
+    it('should reject re-opening a resolved incident if another unresolved incident with same title and service exists', async () => {
+      // Incident A is resolved, version 1
+      vi.spyOn(mockRepo, 'findById').mockResolvedValue({
+        _id: 'inc-resolved-A',
+        title: 'Database Spike',
+        service: 'db-cluster',
+        status: 'resolved',
+        version: 1,
+      } as unknown as IIncidentDocument);
+
+      // Active Incident B exists (unresolved) for same title & service
+      vi.spyOn(mockRepo, 'findUnresolvedByNormalized').mockResolvedValue({
+        _id: 'inc-unresolved-B',
+        title: 'Database Spike',
+        service: 'db-cluster',
+        status: 'open',
+        version: 1,
+      } as unknown as IIncidentDocument);
+
+      try {
+        await incidentService.updateIncidentStatus('inc-resolved-A', {
+          status: 'investigating',
+          version: 1,
+        });
+      } catch (err: unknown) {
+        expect(err).toBeInstanceOf(AppError);
+        expect((err as AppError).statusCode).toBe(409);
+        expect((err as AppError).code).toBe('DUPLICATE_INCIDENT');
+      }
+    });
+  });
+
+  describe('Search Input Safety & Sanitization', () => {
+    it('should correctly escape special regex characters', () => {
+      const input = 'API (v1) [test]*+?^${}|\\';
+      const escaped = escapeRegex(input);
+      expect(escaped).toBe('API \\(v1\\) \\[test\\]\\*\\+\\?\\^\\$\\{\\}\\|\\\\');
+    });
+
+    it('should reject search query strings exceeding 100 characters in validation', async () => {
+      const longSearch = 'a'.repeat(101);
+      try {
+        await incidentService.getIncidents({ search: longSearch });
+      } catch (err: unknown) {
+        expect(err).toBeInstanceOf(AppError);
+        expect((err as AppError).statusCode).toBe(400);
+        expect((err as AppError).code).toBe('VALIDATION_ERROR');
       }
     });
   });

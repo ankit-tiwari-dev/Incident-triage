@@ -21,7 +21,7 @@ export const updateStatusSchema = z.object({
 });
 
 export const queryIncidentSchema = z.object({
-  search: z.string().optional(),
+  search: z.string().max(100, 'Search query cannot exceed 100 characters').optional(),
   status: z.enum(['open', 'investigating', 'resolved']).optional(),
   severity: z.enum(['P0', 'P1', 'P2', 'P3']).optional(),
 });

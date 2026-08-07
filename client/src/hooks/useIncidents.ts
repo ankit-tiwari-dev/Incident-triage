@@ -35,7 +35,7 @@ export function useIncidents() {
       ]);
       setIncidents(incidentsData);
       setSummary(summaryData);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof ApiError) {
         setError({ message: err.message, code: err.code });
       } else {
@@ -60,7 +60,7 @@ export function useIncidents() {
       setIsCreateModalOpen(false);
       await fetchIncidentsAndSummary();
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof ApiError) {
         setError({ message: err.message, code: err.code });
       } else {
@@ -74,7 +74,7 @@ export function useIncidents() {
     try {
       await api.updateIncidentStatus(id, newStatus, currentVersion);
       await fetchIncidentsAndSummary();
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof ApiError) {
         setError({ message: err.message, code: err.code });
       } else {
