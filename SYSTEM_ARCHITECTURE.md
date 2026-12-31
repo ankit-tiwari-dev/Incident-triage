@@ -10,7 +10,7 @@ The application is intentionally small, but its responsibilities are separated s
 - **Backend:** Express + TypeScript owns HTTP APIs and validates all incoming data.
 - **Business rules:** the service layer enforces incident lifecycle, duplicate prevention, and optimistic concurrency rules.
 - **Persistence:** Mongoose encapsulates MongoDB access and database-level uniqueness.
-- **No authentication:** deliberately excluded by the assignment scope.
+- **No authentication:** deliberately left out of scope.
 
 ## 2. Runtime overview
 
@@ -80,7 +80,7 @@ sequenceDiagram
   Hook-->>User: updated table and cards
 ```
 
-Errors do not reset `incidents`, search text, or filters. The hook replaces only the toast state, so the current page context remains visible as required by the assignment.
+Errors do not reset `incidents`, search text, or filters. The hook replaces only the toast state, so the current page context remains visible.
 
 ## 4. Backend architecture
 
@@ -231,7 +231,7 @@ All backend errors use the same JSON structure:
 - Connection logs do not print any part of the MongoDB URI.
 - User-provided search is limited to 100 characters and regex-escaped before MongoDB querying.
 - Request bodies are limited to 16 KB.
-- Authentication is intentionally excluded by the assignment; it must be added before treating the project as a production multi-user system.
+- Authentication is intentionally out of scope; it must be added before treating the project as a production multi-user system.
 
 ## 10. Testing strategy
 
@@ -271,10 +271,10 @@ flowchart LR
   E2E --> RESULT[Pass or fail check]
 ```
 
-The workflow is defined in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml). It provides CI quality gates only. A deployment workflow is intentionally omitted because deployment is excluded from the assignment requirements.
+The workflow is defined in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml). It provides CI quality gates only. A deployment workflow is intentionally omitted because deployment is out of scope.
 
 ## 13. Known scope limits
 
-- No authentication or authorization, as explicitly required by the assignment.
-- No pagination; appropriate for the small assignment dataset, but a production incident system should add server-side pagination.
+- No authentication or authorization.
+- No pagination; appropriate for the small dataset, but a production incident system should add server-side pagination.
 - No real-time updates; a user refresh/filter action fetches current data. WebSockets or SSE would be a future enhancement.

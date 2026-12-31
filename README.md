@@ -83,7 +83,7 @@ npm run test:e2e
 
 GitHub Actions runs on every pull request and push to `main`. The pipeline installs dependencies with `npm ci`, builds and lints both applications, runs backend Vitest tests, and runs Playwright browser tests against the Vite client.
 
-Deployment/CD is intentionally not configured because deployment is outside this assignment's scope.
+Deployment/CD is intentionally not configured because deployment is outside this project's scope.
 
 ---
 
@@ -130,7 +130,7 @@ The application follows a strict separation of concerns across both backend and 
 
 ## Known Limitations
 
-- **No Authentication / Authorization**: Authentication and role-based access control (RBAC) were explicitly excluded per assignment requirements.
+- **No Authentication / Authorization**: Authentication and role-based access control (RBAC) are not implemented.
 
 ---
 
