@@ -1,93 +1,77 @@
 # Incident Triage Dashboard
 
-A full-stack Incident Triage dashboard application built with **React**, **TypeScript**, **Node.js**, **Express**, and **MongoDB / Mongoose**.
+**Report, track and resolve service incidents without duplicates or lost updates.** The server blocks a second report of the same problem, allows only valid status changes, and rejects an update made from an outdated copy.
 
-> 📖 **Postman API Documentation**: For detailed API endpoints, HTTP methods, request/response JSON schemas, and Postman testing guide, see [API.md](./API.md).
->
-> 🏗️ **System architecture**: For diagrams, request flows, data model, business rules, and test boundaries, see [SYSTEM_ARCHITECTURE.md](./SYSTEM_ARCHITECTURE.md).
+[![CI](https://github.com/ankit-tiwari-dev/Incident-triage/actions/workflows/ci.yml/badge.svg)](https://github.com/ankit-tiwari-dev/Incident-triage/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
----
+[Quickstart](#quickstart) · [API reference](API.md) · [System architecture](SYSTEM_ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
-## Features & Highlights
+<img alt="Dashboard with five summary counts, search and filters, and a table of incidents with severity, status, version and an action button." src=".github/assets/dashboard.png" width="100%">
 
-- **Incident Creation & Default Rules**: New incidents automatically start with `status = "open"` and `version = 1`.
-- **Duplicate Prevention**: Rejects duplicate unresolved (`open` or `investigating`) incidents for the same normalized `title` and `service` name (ignores casing and whitespace). Returns `409 Conflict`.
-- **Enforced Status Transitions**:
-  - `open` → `investigating`
-  - `investigating` → `resolved`
-  - `resolved` → `investigating`
-  - Invalid state transitions are rejected with `400 Bad Request`.
-- **Concurrent Update Protection**: Optimistic concurrency control via `version` field. Outdated versions are rejected with `409 Conflict`.
-- **Backend Search & Filtering**: Real-time title search, status filtering, and severity filtering handled entirely on the backend.
-- **Backend Metric Summaries**: Calculates counts for Total, Open, Investigating, Resolved, and Combined P0/P1 incidents.
-- **Automated Test Suite**: Unit/integration tests using Vitest covering business rules (duplicates, state transitions, version conflicts).
+## What it does
 
----
+- **Blocks duplicates.** A second unresolved incident with the same title and service gets `409 Conflict`, whatever the capitals or spaces around it. A partial unique index in MongoDB enforces this too.
+- **Enforces the workflow.** `open` → `investigating` → `resolved`, and a resolved incident can be re-opened to `investigating`. Anything else gets `400 Bad Request`.
+- **Protects against lost updates.** Each incident has a `version`. An update sent with an old version gets `409 Conflict`, so two people cannot overwrite each other.
+- **Searches and filters on the server** by title, status and severity (P0 to P3).
+- **Summarises the queue:** total, open, investigating, resolved, and P0 + P1 together.
 
-## Getting Started
+<img alt="A Duplicate Incident banner marked 409 Conflict, shown after reporting an incident that is already open." src=".github/assets/duplicate.png" width="100%">
 
-### Prerequisites
-- Node.js (v20+ required for the Playwright browser tests)
-- npm
+## Stack
 
-### 1. Backend Setup (`/server`)
+| Part | Technology |
+|---|---|
+| Client (`client/`) | React 19, TypeScript, Vite 8, Tailwind CSS 3 |
+| Server (`server/`) | Node.js, Express 5, TypeScript, Zod 4 |
+| Database | MongoDB with Mongoose 9 |
+| Tests | Vitest (server), Playwright (client) |
+| CI | GitHub Actions: build, lint and tests for both apps |
 
-```bash
-cd server
-npm install
-```
+## Quickstart
 
-Create a `.env` file inside `/server`:
-```env
-PORT=5000
-MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/incident-triage
-CORS_ORIGIN=http://localhost:3000
-```
-
-Start the backend development server:
-```bash
-npm run dev
-```
-
-Run backend automated tests:
-```bash
-npm run test
-```
-
-### 2. Frontend Setup (`/client`)
+You need Node.js 20 or newer and a MongoDB database, local or on Atlas.
 
 ```bash
-cd client
-npm install
-npm run dev
+git clone https://github.com/ankit-tiwari-dev/Incident-triage.git
+cd Incident-triage
+npm ci --prefix server
+npm ci --prefix client
 ```
-Access the application at `http://localhost:3000` (or `http://localhost:5173`).
 
-### 3. Frontend browser tests (Playwright)
+Copy `server/.env.example` to `server/.env` and fill it in:
 
-Start the Vite development server first:
+| Variable | Purpose | Example |
+|---|---|---|
+| `MONGODB_URI` | MongoDB connection string (required) | `mongodb://localhost:27017/incident-triage` |
+| `PORT` | API port, default `5000` | `5000` |
+| `CORS_ORIGIN` | Allowed client address, default `http://localhost:3000` | `http://localhost:3000` |
+
+Start each app in its own terminal:
+
+```bash
+npm run dev --prefix server   # API on http://localhost:5000
+npm run dev --prefix client   # app on http://localhost:3000
+```
+
+## Tests
+
+```bash
+cd server && npm test -- --run
+```
+
+For the browser tests, keep `npm run dev` running in `client/` and use a second terminal:
 
 ```bash
 cd client
-npm run dev
-```
-
-In a second terminal, run the automated browser tests:
-
-```bash
-cd client
+npx playwright install chromium   # first time only
 npm run test:e2e
 ```
 
-## Continuous Integration
+CI runs both suites on every pull request and every push to `main`.
 
-GitHub Actions runs on every pull request and push to `main`. The pipeline installs dependencies with `npm ci`, builds and lints both applications, runs backend Vitest tests, and runs Playwright browser tests against the Vite client.
-
-Deployment/CD is intentionally not configured because deployment is outside this project's scope.
-
----
-
-## Architecture Overview
+## Architecture
 
 The application follows a strict separation of concerns across both backend and frontend layers:
 
@@ -110,9 +94,7 @@ The application follows a strict separation of concerns across both backend and 
   - `CreateIncidentModal.tsx`: Accessible dialog form for reporting new incidents.
   - `NotificationBanner.tsx`: User feedback for 409 Conflict and 400 errors without resetting UI state.
 
----
-
-## Important Technical Decisions
+## Technical decisions
 
 1. **Title & Service Normalization & Partial Unique Index**:
    String values are trimmed and converted to lowercase (`str.trim().toLowerCase()`) before evaluating duplicate unresolved incidents. A compound partial unique index on `{ normalizedTitle: 1, normalizedService: 1 }` with `partialFilterExpression: { status: { $in: ['open', 'investigating'] } }` enforces database-level uniqueness for active unresolved incidents.
@@ -126,22 +108,17 @@ The application follows a strict separation of concerns across both backend and 
 4. **In-Memory & Vitest Testing**:
    Backend unit tests cover business service rules, optimistic concurrency precedence, duplicate detection, regex search safety, and re-open edge conflicts.
 
----
+## Known limits
 
-## Known Limitations
+- There is no sign-in and there are no roles, so do not expose the app to the internet as it is.
+- It is not deployed: the project runs locally.
 
-- **No Authentication / Authorization**: Authentication and role-based access control (RBAC) are not implemented.
-
----
-
-## Incomplete Functionality
-
-**None** — all required core functionality (duplicate prevention, state transitions, optimistic concurrency control, search/filtering, metric summaries, responsive UI, and automated unit tests) is fully implemented, verified, and passing.
-
----
-
-## Future Improvements
+## Possible next steps
 
 1. **WebSocket / Real-Time SSE Updates**: Broadcast incident updates across multiple triage team dashboards in real-time.
 2. **Audit Logging & Timeline History**: Track timestamped logs for every status transition and version update.
 3. **Automated SLA Timers**: Highlight P0/P1 incidents that remain unresolved past designated SLA thresholds.
+
+## License
+
+[MIT](LICENSE)
